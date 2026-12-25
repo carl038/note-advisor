@@ -1,0 +1,34 @@
+{
+  "name": "note-advisor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "笔记参谋 — 小红书创作者的 LLM + RAG + Agent 全栈工作台",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:init": "node --env-file=.env.local --import tsx scripts/db-init.ts",
+    "seed": "node --env-file=.env.local --import tsx scripts/seed.ts",
+    "eval": "node --env-file=.env.local --import tsx scripts/eval.ts",
+    "peek": "node --env-file=.env.local --import tsx scripts/peek.ts"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "postcss": "^8.5.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0"
+  }
+}
