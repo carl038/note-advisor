@@ -12,6 +12,9 @@ type Note = {
   createdAt: string;
 };
 
+type NoteDetail = Note & { body: string };
+type Chunk = { id: number; idx: number; content: string };
+
 type Hit = {
   chunkId: number;
   noteId: number;
@@ -42,6 +45,12 @@ export default function NotesPage() {
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // 查看原文弹层
+  const [viewId, setViewId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<{ note: NoteDetail; chunks: Chunk[] } | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailErr, setDetailErr] = useState<string | null>(null);
+
   const loadNotes = useCallback(async () => {
     const res = await fetch("/api/notes");
     const data = await res.json();
@@ -52,6 +61,38 @@ export default function NotesPage() {
   useEffect(() => {
     void loadNotes();
   }, [loadNotes]);
+
+  const openDetail = useCallback(async (id: number) => {
+    setViewId(id);
+    setDetail(null);
+    setDetailErr(null);
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/notes/${id}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "加载笔记失败");
+      setDetail({ note: data.note, chunks: data.chunks ?? [] });
+    } catch (e) {
+      setDetailErr((e as Error).message);
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  const closeDetail = useCallback(() => {
+    setViewId(null);
+    setDetail(null);
+    setDetailErr(null);
+  }, []);
+
+  useEffect(() => {
+    if (viewId === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDetail();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewId, closeDetail]);
 
   async function runSearch(e?: React.FormEvent) {
     e?.preventDefault();
@@ -108,7 +149,10 @@ export default function NotesPage() {
   async function removeNote(id: number) {
     if (!confirm("删除这条笔记？它对应的分块也会一起删除。")) return;
     const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
-    if (res.ok) setNotes((prev) => prev.filter((n) => n.id !== id));
+    if (res.ok) {
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+      if (viewId === id) closeDetail();
+    }
   }
 
   const totalChunks = notes.reduce((s, n) => s + n.chunkCount, 0);
@@ -165,10 +209,15 @@ export default function NotesPage() {
                 {hits.map((h, i) => (
                   <div key={h.chunkId} className="rounded-xl bg-stone-50 p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(h.noteId)}
+                        className="min-w-0 truncate text-left text-sm font-medium underline-offset-2 hover:underline"
+                        title="查看笔记原文"
+                      >
                         <span className="mr-1.5 text-stone-400">{i + 1}</span>
                         {h.title}
-                      </span>
+                      </button>
                       <span className="tnum shrink-0 rounded bg-white px-2 py-0.5 text-xs font-semibold text-[#ff2e4d] ring-1 ring-stone-200">
                         {(h.score * 100).toFixed(1)}
                       </span>
@@ -177,6 +226,13 @@ export default function NotesPage() {
                       <div className="h-full rounded-full bg-[#ff2e4d]" style={{ width: `${Math.max(4, h.score * 100)}%` }} />
                     </div>
                     <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-stone-600">{h.snippet}</p>
+                    <button
+                      type="button"
+                      onClick={() => openDetail(h.noteId)}
+                      className="mt-1.5 text-[11px] text-stone-400 underline-offset-2 hover:text-stone-700 hover:underline"
+                    >
+                      查看原文
+                    </button>
                   </div>
                 ))}
               </div>
@@ -236,8 +292,9 @@ export default function NotesPage() {
         {/* 右：笔记列表 */}
         <section className="lg:col-span-2">
           <div className="rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <div className="border-b border-stone-100 px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-400">
-              已入库笔记
+            <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+              <span className="text-xs font-medium uppercase tracking-wide text-stone-400">已入库笔记</span>
+              <span className="text-[11px] text-stone-400">点击标题看原文</span>
             </div>
             <div className="max-h-[620px] divide-y divide-stone-100 overflow-y-auto">
               {loading && <p className="p-4 text-sm text-stone-400">加载中…</p>}
@@ -247,7 +304,14 @@ export default function NotesPage() {
               {notes.map((n) => (
                 <div key={n.id} className="group px-4 py-3">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-medium leading-snug">{n.title}</p>
+                    <button
+                      type="button"
+                      onClick={() => openDetail(n.id)}
+                      className="text-left text-sm font-medium leading-snug underline-offset-2 hover:underline"
+                      title="查看原文"
+                    >
+                      {n.title}
+                    </button>
                     <button
                       onClick={() => removeNote(n.id)}
                       className="shrink-0 text-xs text-stone-300 opacity-0 transition hover:text-red-500 group-hover:opacity-100"
@@ -263,6 +327,13 @@ export default function NotesPage() {
                         #{t}
                       </span>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => openDetail(n.id)}
+                      className="ml-auto text-stone-400 underline-offset-2 hover:text-stone-700 hover:underline"
+                    >
+                      查看原文
+                    </button>
                   </div>
                 </div>
               ))}
@@ -270,6 +341,83 @@ export default function NotesPage() {
           </div>
         </section>
       </div>
+
+      {viewId !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/40 p-4 sm:p-8"
+          onClick={closeDetail}
+          role="dialog"
+          aria-modal="true"
+          aria-label="笔记原文"
+        >
+          <div
+            className="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold leading-snug">
+                  {detailLoading ? "加载中…" : detail?.note.title ?? "笔记原文"}
+                </h2>
+                {detail && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500">
+                    <span className="rounded bg-stone-100 px-1.5 py-0.5">{detail.note.category}</span>
+                    <span className="tnum">{detail.note.body.length} 字</span>
+                    <span className="tnum">{detail.chunks.length} 块</span>
+                    {detail.note.tags.map((t) => (
+                      <span key={t} className="text-stone-400">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={closeDetail}
+                className="shrink-0 rounded-lg px-2 py-1 text-sm text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                aria-label="关闭"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="max-h-[75vh] space-y-5 overflow-y-auto px-5 py-4">
+              {detailLoading && <p className="text-sm text-stone-400">正在加载笔记原文…</p>}
+              {detailErr && <p className="text-sm text-red-600">{detailErr}</p>}
+              {detail && (
+                <>
+                  <div>
+                    <h3 className="text-xs font-medium uppercase tracking-wide text-stone-400">原文</h3>
+                    <div className="mt-2 whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-sm leading-7 text-stone-700">
+                      {detail.note.body}
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-medium uppercase tracking-wide text-stone-400">
+                      分块结果（{detail.chunks.length} 块，检索与引用校验用的就是这些片段）
+                    </h3>
+                    <div className="mt-2 space-y-2">
+                      {detail.chunks.map((c) => (
+                        <div key={c.id} className="rounded-xl border border-stone-200 p-3">
+                          <div className="mb-1 flex items-center justify-between text-[11px] text-stone-400">
+                            <span className="tnum font-medium text-stone-500">块 #{c.idx + 1}</span>
+                            <span className="tnum">{c.content.length} 字</span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-stone-600">{c.content}</p>
+                        </div>
+                      ))}
+                      {detail.chunks.length === 0 && (
+                        <p className="text-xs text-stone-400">这条笔记还没有分块数据。</p>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -20,6 +20,10 @@ export const env = {
   llmBaseUrl: optional("LLM_BASE_URL", "https://api.siliconflow.cn/v1"),
   llmApiKey: need("LLM_API_KEY"),
   llmModel: optional("LLM_MODEL", "Qwen/Qwen3-8B"),
+  fallbackModels: optional("LLM_FALLBACK_MODELS", "Qwen/Qwen3-8B")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
   evalModel: optional("EVAL_MODEL", ""),
   embedModel: optional("EMBED_MODEL", "BAAI/bge-m3"),
   embedDim: Number(optional("EMBED_DIM", "1024")),

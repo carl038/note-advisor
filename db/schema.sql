@@ -53,3 +53,7 @@ create table if not exists runs (
 );
 
 create index if not exists runs_created_at_idx on runs (created_at desc);
+
+-- 兼容已建库：D2 后校验结果落库（幂等）
+alter table runs add column if not exists guard_warnings jsonb not null default '[]';
+alter table runs add column if not exists format_pass boolean;

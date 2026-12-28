@@ -10,8 +10,8 @@ export type Hit = {
   score: number;
 };
 
-const CHUNK_SIZE = 140; // 每块约 180 字
-const CHUNK_OVERLAP = 30; // 块间重叠 40 字，避免一句话被切断后两边都检索不到
+const CHUNK_SIZE = 140; // 每块约 140 字
+const CHUNK_OVERLAP = 30; // 块间重叠 30 字，避免一句话被切断后两边都检索不到
 
 /**
  * 中文友好的分块：
